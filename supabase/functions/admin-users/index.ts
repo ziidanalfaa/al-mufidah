@@ -28,28 +28,49 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method tidak diizinkan" }, 405);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  // Kunci baru Supabase: sb_publishable_*/sb_secret_* juga disediakan lewat
+  // SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS (JSON) pada runtime baru.
+  function keyFromJsonEnv(name: string): string {
+    try {
+      const raw = Deno.env.get(name) ?? "";
+      if (!raw) return "";
+      const parsed = JSON.parse(raw);
+      return String(parsed.default ?? Object.values(parsed)[0] ?? "");
+    } catch {
+      return "";
+    }
+  }
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? keyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? keyFromJsonEnv("SUPABASE_SECRET_KEYS");
   const authHeader = req.headers.get("Authorization") ?? "";
+  const accessToken = authHeader.replace(/^Bearer\s+/i, "").trim();
 
-  // 1) Verifikasi pemanggil (harus login & berhak)
+  // 1) Verifikasi pemanggil (harus login & berhak).
+  // JWT diteruskan secara eksplisit ke getUser(token) — jangan mengandalkan
+  // header global/sesi penyimpanan yang tidak ada di lingkungan Deno.
   const callerClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authHeader } },
+    auth: { autoRefreshToken: false, persistSession: false },
   });
-  const { data: callerData, error: callerError } = await callerClient.auth.getUser();
+  const { data: callerData, error: callerError } = await callerClient.auth.getUser(accessToken || undefined);
   if (callerError || !callerData.user) return json({ error: "Tidak terautentikasi" }, 401);
 
   const service = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const { data: callerProfile } = await service
+  const { data: callerProfile, error: callerProfileError } = await service
     .from("profiles")
     .select("id, role, status")
     .eq("id", callerData.user.id)
-    .single();
-  if (!callerProfile || callerProfile.status !== "aktif") {
-    return json({ error: "Akun pemanggil tidak aktif" }, 403);
+    .maybeSingle();
+  if (callerProfileError) {
+    return json({ error: "Gagal memeriksa profil pemanggil: " + callerProfileError.message }, 500);
+  }
+  if (!callerProfile) {
+    return json({ error: "Profil akun pemanggil tidak ditemukan (user " + callerData.user.id + ")" }, 403);
+  }
+  if (callerProfile.status !== "aktif") {
+    return json({ error: "Akun pemanggil belum aktif (status: " + callerProfile.status + ")" }, 403);
   }
   const isKetua = callerProfile.role === "ketua";
   const isAdmin = callerProfile.role === "admin" || isKetua;
