@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+# JANGAN commit kunci service-role Supabase bila nanti ada berkas .env lokal:
+.env
+.env.local
+# Paket rilis lokal (dibuat ulang dari sumber, tidak perlu masuk repo):
+AL-MUFIDAH-release.zip
