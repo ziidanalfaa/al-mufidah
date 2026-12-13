@@ -332,7 +332,7 @@ function renderAdminTagihan() {
   let h = '<div class="card mt-12">' + periodPickerHtml("billPeriod", period) +
     '<div class="flex gap-8 wrap"><button class="btn btn-primary btn-sm flex-1" data-action="bill-create-open">＋ Buat Tagihan Bulan Ini</button>' +
     '<button class="btn btn-ghost btn-sm" data-action="export-png">⬇️ Ekspor PNG</button></div>' +
-    '<p class="hint mt-8">Satu jenis tagihan hanya boleh dibuat <b>sekali per bulan</b>. Nominal dibagi rata ke anggota aktif dan dibulatkan ke atas ke Rp500 terdekat.</p></div>';
+    '<p class="hint mt-8">Satu jenis tagihan hanya boleh dibuat <b>sekali per bulan</b>. Tarif yang Anda isi diratakan sama ke semua anggota asrama aktif dan langsung tercatat sebagai tagihan individu masing-masing; total dari penyedia boleh dikosongkan.</p></div>';
   h += '<div class="mt-12">' + recapCardsHtml(recap, period) + "</div>";
 
   if (menunggu.length) {
@@ -364,7 +364,7 @@ function renderAdminTagihan() {
       '<div class="kv"><span class="k">Per anggota</span><span class="v">' + fmtRpSpace(b.per_member_amount) + " × " + b.member_count + " anggota</span></div>" +
       '<div class="kv"><span class="k">Terkumpul</span><span class="v" style="color:var(--green)">' + fmtRpSpace(terkumpul) + '</span></div>' +
       '<div class="kv"><span class="k">Sudah disetor</span><span class="v">' + fmtRpSpace(disetor) + '</span></div>' +
-      '<div class="kv"><span class="k">Saldo kas (pembulatan)</span><span class="v" style="color:var(--gold)">' + fmtRpSpace(b.rounding_surplus) + "</span></div>" +
+      '<div class="kv"><span class="k">Saldo kas / selisih</span><span class="v" style="color:var(--gold)">' + fmtRpSpace(b.rounding_surplus) + "</span></div>" +
       '<div class="progress"><div style="width:' + persen + '%"></div></div>' +
       '<div class="flex gap-8 wrap mt-12"><button class="btn btn-primary btn-sm flex-1" data-action="bill-open" data-id="' + b.id + '">Rincian Anggota</button>' +
       '<button class="btn btn-ghost btn-sm" data-action="provider-open" data-id="' + b.id + '">🧾 Setor ke Penyedia</button></div></div>';
@@ -399,7 +399,7 @@ function renderBillDetail(billId) {
     '<button class="btn btn-ghost btn-sm" data-action="bill-close-detail">Tutup</button></div>';
 
   h += '<div class="card"><div class="kv"><span class="k">Nominal awal per anggota</span><span class="v">' + fmtRpSpace(b.per_member_amount) + '</span></div>' +
-    '<div class="kv"><span class="k">Saldo kas pembulatan</span><span class="v" style="color:var(--gold)">' + fmtRpSpace(b.rounding_surplus) + '</span></div>' +
+    '<div class="kv"><span class="k">Saldo kas / selisih</span><span class="v" style="color:var(--gold)">' + fmtRpSpace(b.rounding_surplus) + '</span></div>' +
     '<div class="kv"><span class="k">Anggota dibebaskan</span><span class="v">' + bebasCount + " orang</span></div>" +
     (bebasCount ? '<button class="btn btn-gold btn-block mt-12" data-action="bill-redistribute" data-id="' + b.id + '">🔄 Bagi Ulang Tagihan yang Dibebaskan ke Anggota Lain</button>' +
       '<p class="hint mt-8">Hanya jika Anda memilihnya: sisa target dibagi ulang (dibulatkan ke Rp500) kepada anggota yang belum lunas &amp; tidak dibebaskan. Tanpa bagi ulang, anggota lain membayar nominal semula.</p>' : "") +
@@ -514,7 +514,7 @@ async function renderRekapSection(admin) {
       '<div class="kv"><span class="k">Per anggota (setelah pembulatan)</span><span class="v">' + fmtRpSpace(b.per_member_amount) + "</span></div>" +
       (memberScoped ? "" : '<div class="kv"><span class="k">Terkumpul dari anggota</span><span class="v" style="color:var(--green)">' + fmtRpSpace(terk) + " (" + lunasItems.length + "/" + items.length + " lunas)</span></div>") +
       '<div class="kv"><span class="k">Sudah disetor ke penyedia</span><span class="v">' + fmtRpSpace(disetor) + '</span></div>' +
-      '<div class="kv"><span class="k">Saldo kas pembulatan</span><span class="v" style="color:var(--gold)">' + fmtRpSpace(b.rounding_surplus) + "</span></div></div>";
+      '<div class="kv"><span class="k">Saldo kas / selisih</span><span class="v" style="color:var(--gold)">' + fmtRpSpace(b.rounding_surplus) + "</span></div></div>";
   }).join("");
   if (providers.length) {
     h += '<div class="section-head"><div><h2>Riwayat Setor ke Penyedia</h2></div></div><div class="card">' +
@@ -533,18 +533,19 @@ function openCreateBillForm() {
   const types = (S.data.bill_types || []).filter(t => t.is_active !== false);
   const existing = billsForPeriod(S.ui.billPeriod).map(b => b.bill_type_id);
   openModal(
-    sheetHead("Buat Tagihan Bulanan", "Nominal dibagi rata ke anggota aktif, dibulatkan ke atas Rp500 — selisih menjadi saldo kas") +
+    sheetHead("Buat Tagihan Bulanan", "Tarif per anggota diratakan ke semua anggota asrama aktif — total dari penyedia boleh dikosongkan") +
     '<form data-form="bill-create">' +
       '<div class="field"><label>Jenis Tagihan</label><select class="input" name="bill_type_id" required data-change="bill-create-preview">' +
         '<option value="">-- Pilih jenis --</option>' +
         types.map(t => '<option value="' + t.id + '"' + (existing.includes(t.id) ? " disabled" : "") + ">" + esc(t.name) + " — " + esc(t.group_name || "") + (existing.includes(t.id) ? " (sudah ada bulan ini)" : "") + "</option>").join("") +
       "</select></div>" +
       '<div class="field"><label>Periode Bulan</label><input class="input" type="month" name="period" required value="' + esc(S.ui.billPeriod) + '" data-change="bill-create-preview"></div>' +
-      '<div class="field"><label>Total Tagihan dari Penyedia (Rp)</label><input class="input input-money" name="total_amount" required inputmode="numeric" placeholder="cth. 875.000" data-change="bill-create-preview"></div>' +
+      '<div class="field"><label>Tarif per Anggota (Rp) — wajib</label><input class="input input-money" name="tariff_amount" required inputmode="numeric" placeholder="cth. 40.000" data-change="bill-create-preview"><p class="hint">Nominal inilah yang langsung dicatat sebagai tagihan individu setiap anggota, misalnya WIFI DLL Rp40.000 berarti setiap anggota membayar Rp40.000.</p></div>' +
+      '<div class="field"><label>Total Tagihan dari Penyedia (Rp) — opsional</label><input class="input input-money" name="total_amount" inputmode="numeric" placeholder="Boleh dikosongkan" data-change="bill-create-preview"><p class="hint">Isi hanya bila ingin mencocokkan dengan tagihan resmi penyedia; selisihnya dicatat sebagai saldo kas.</p></div>' +
       '<div class="field"><label>Tanggal Jatuh Tempo</label><input class="input" type="date" name="due_date" required value="' + todayISO() + '"></div>' +
       '<div class="field"><label>Catatan</label><input class="input" name="notes" placeholder="Opsional"></div>' +
       '<div id="bill-create-preview" class="alert blue mb-12"><span class="ic">🧮</span><div class="small">Perhitungan per anggota akan tampil di sini.</div></div>' +
-      '<button class="btn btn-primary btn-block" type="submit">Buat Tagihan &amp; Bagi ke Anggota</button></form>'
+      '<button class="btn btn-primary btn-block" type="submit">Buat Tagihan untuk Semua Anggota</button></form>'
   );
   updateBillCreatePreview();
 }
@@ -560,18 +561,23 @@ function updateBillCreatePreview() {
     });
     if (form.bill_type_id.value && taken.has(form.bill_type_id.value)) form.bill_type_id.value = "";
   }
+  const tariff = form.tariff_amount ? parseMoney(form.tariff_amount.value) : 0;
   const total = parseMoney(form.total_amount.value);
   const n = activeMembers().length;
-  if (!total || !n) {
-    box.innerHTML = '<span class="ic">🧮</span><div class="small">Isi total tagihan. Saat ini ada <b>' + n + "</b> anggota aktif.</div>";
+  if (!tariff || !n) {
+    box.innerHTML = '<span class="ic">🧮</span><div class="small">Isi <b>tarif per anggota</b> (wajib). Saat ini ada <b>' + n + "</b> anggota asrama aktif — termasuk Ketua/Admin yang berstatus anggota.</div>";
     return;
   }
-  const per = ceilTo500(total / n);
-  const kas = per * n - total;
-  box.innerHTML = '<span class="ic">🧮</span><div class="small">' + n + " anggota aktif × " +
-    "<b>" + fmtRpSpace(per) + "</b> per orang (dibulatkan ke atas Rp500)." +
-    " Terkumpul bila semua bayar: <b>" + fmtRpSpace(per * n) + "</b> dari tagihan " + fmtRpSpace(total) +
-    ". Selisih <b>" + fmtRpSpace(kas) + "</b> dicatat sebagai <b>saldo kas</b>.</div>";
+  const collected = tariff * n;
+  if (total > 0) {
+    const kas = collected - total;
+    box.innerHTML = '<span class="ic">🧮</span><div class="small">Setiap anggota membayar <b>' + fmtRpSpace(tariff) + "</b> untuk jenis ini (" + n + " anggota)." +
+      " Terkumpul bila semua bayar: <b>" + fmtRpSpace(collected) + "</b>. Total provider " + fmtRpSpace(total) +
+      " → selisih <b>" + fmtRpSpace(kas) + "</b> dicatat sebagai <b>saldo kas</b> (negatif berarti kekurangan).</div>";
+  } else {
+    box.innerHTML = '<span class="ic">🧮</span><div class="small">Setiap anggota membayar <b>' + fmtRpSpace(tariff) + "</b> untuk jenis ini (" + n + " anggota)." +
+      " Total provider tidak diisi → total tagihan dicatat <b>" + fmtRpSpace(collected) + "</b> (tarif × anggota), selisih kas <b>Rp0</b>.</div>";
+  }
 }
 function openPayForm(item) {
   const b = billById(item.bill_id);
@@ -610,15 +616,16 @@ function openProviderForm(bill) {
 
 /* ---------- Logika tagihan ---------- */
 async function createBill(data) {
-  // data: bill_type_id, period, total_amount, due_date, notes
+  // data: bill_type_id, period, tariff_amount (WAJIB, per anggota), total_amount (opsional), due_date, notes
   if (billsForPeriod(data.period).some(b => b.bill_type_id === data.bill_type_id)) {
     throw new Error("Jenis tagihan ini sudah dibuat untuk periode tersebut (satu jenis hanya sekali per bulan).");
   }
   const members = activeMembers();
-  if (!members.length) throw new Error("Tidak ada anggota aktif untuk dibagi tagihan.");
-  const total = Number(data.total_amount) || 0;
-  if (total <= 0) throw new Error("Total tagihan harus lebih dari Rp0.");
-  const per = ceilTo500(total / members.length);
+  if (!members.length) throw new Error("Tidak ada anggota asrama aktif untuk diberi tagihan.");
+  const per = Number(data.tariff_amount) || 0;
+  if (per <= 0) throw new Error("Tarif per anggota wajib diisi dan harus lebih dari Rp0.");
+  const providerTotal = Number(data.total_amount) || 0;
+  const total = providerTotal > 0 ? providerTotal : per * members.length;
   const bill = await dbInsert("bills", {
     bill_type_id: data.bill_type_id, period: data.period, total_amount: total,
     due_date: data.due_date, per_member_amount: per, member_count: members.length,
@@ -956,8 +963,8 @@ function renderPanduan() {
     '<div class="kv"><span class="k">Pembayaran</span><span class="v" style="font-weight:600">Unggah bukti (maks. 2 MB), admin verifikasi</span></div>' +
     "</div>" +
     '<div class="card"><div class="eyebrow">Pembayaran — Cara Hitung</div>' +
-    '<p class="small mt-8" style="color:#47564E;white-space:pre-line">1) Admin memasukkan total tagihan per jenis per bulan — hanya ada 2 jenis: BULOG dan WIFI DLL (satu jenis sekali per bulan). WIFI DLL adalah satu total gabungan untuk WIFI, PDAM, listrik, dan operasional lain.\n' +
-    "2) Total dibagi rata ke anggota aktif, dibulatkan KE ATAS ke Rp500 terdekat. Selisih pembulatan dicatat sebagai saldo kas.\n" +
+    '<p class="small mt-8" style="color:#47564E;white-space:pre-line">1) Admin mengisi tarif per anggota (wajib) untuk BULOG atau WIFI DLL — hanya ada 2 jenis tagihan, satu jenis sekali per bulan. WIFI DLL adalah satu tarif gabungan untuk WIFI, PDAM, listrik, dan operasional lain. Total dari penyedia boleh dikosongkan.\n' +
+    "2) Tarif itu diratakan sama ke semua anggota asrama aktif (termasuk Ketua/Admin yang berstatus anggota) dan langsung tercatat sebagai tagihan individu masing-masing. Bila total provider diisi, selisih (tarif × anggota − total provider) dicatat sebagai saldo kas.\n" +
     "3) Anggota yang dibebaskan bernominal Rp0. Sisa tagihan HANYA dibagi ulang bila admin memilih tombol “Bagi Ulang”.\n" +
     "4) Rekap bulanan (total, terkumpul, belum bayar, disetor, saldo kas) bersifat transparan bagi semua anggota dan dapat diekspor admin sebagai poster PNG.</p></div>" +
     '<div class="card"><div class="eyebrow">Kehadiran &amp; Foto GPS</div>' +

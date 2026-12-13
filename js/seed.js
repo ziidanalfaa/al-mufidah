@@ -18,16 +18,16 @@ function seedDemo() {
   const prevPeriod = prevDate.getFullYear() + "-" + pad2(prevDate.getMonth() + 1);
 
   const profiles = [
-    { id: "u-ketua", username: "ketua", full_name: "Muhammad Ridwan", phone: "081234567801", role: "ketua", status: "aktif", created_at: daysAgoISO(220) },
-    { id: "u-admin", username: "admin", full_name: "Sari Wulandari", phone: "081234567802", role: "admin", status: "aktif", created_at: daysAgoISO(210) },
-    { id: "u-budi", username: "budi", full_name: "Budi Santoso", phone: "081234567803", role: "anggota", status: "aktif", created_at: daysAgoISO(180) },
-    { id: "u-siti", username: "siti", full_name: "Siti Nurhaliza", phone: "081234567804", role: "anggota", status: "aktif", created_at: daysAgoISO(175) },
-    { id: "u-agus", username: "agus", full_name: "Agus Purnomo", phone: "081234567805", role: "anggota", status: "aktif", created_at: daysAgoISO(170) },
-    { id: "u-dewi", username: "dewi", full_name: "Dewi Lestari", phone: "081234567806", role: "anggota", status: "aktif", created_at: daysAgoISO(160) },
-    { id: "u-rina", username: "rina", full_name: "Rina Amelia", phone: "081234567807", role: "anggota", status: "aktif", created_at: daysAgoISO(150) },
-    { id: "u-joko", username: "joko", full_name: "Joko Prasetyo", phone: "081234567808", role: "anggota", status: "aktif", created_at: daysAgoISO(140) },
-    { id: "u-fitri", username: "fitri", full_name: "Fitri Rahmawati", phone: "081234567809", role: "anggota", status: "aktif", created_at: daysAgoISO(90) },
-    { id: "u-dedi", username: "dedi", full_name: "Dedi Kurniawan", phone: "081234567810", role: "anggota", status: "aktif", created_at: daysAgoISO(60) },
+    { id: "u-ketua", username: "ketua", full_name: "Muhammad Ridwan", phone: "081234567801", role: "ketua", status: "aktif", is_member: true, created_at: daysAgoISO(220) },
+    { id: "u-admin", username: "admin", full_name: "Sari Wulandari", phone: "081234567802", role: "admin", status: "aktif", is_member: true, created_at: daysAgoISO(210) },
+    { id: "u-budi", username: "budi", full_name: "Budi Santoso", phone: "081234567803", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(180) },
+    { id: "u-siti", username: "siti", full_name: "Siti Nurhaliza", phone: "081234567804", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(175) },
+    { id: "u-agus", username: "agus", full_name: "Agus Purnomo", phone: "081234567805", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(170) },
+    { id: "u-dewi", username: "dewi", full_name: "Dewi Lestari", phone: "081234567806", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(160) },
+    { id: "u-rina", username: "rina", full_name: "Rina Amelia", phone: "081234567807", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(150) },
+    { id: "u-joko", username: "joko", full_name: "Joko Prasetyo", phone: "081234567808", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(140) },
+    { id: "u-fitri", username: "fitri", full_name: "Fitri Rahmawati", phone: "081234567809", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(90) },
+    { id: "u-dedi", username: "dedi", full_name: "Dedi Kurniawan", phone: "081234567810", role: "anggota", status: "aktif", is_member: true, created_at: daysAgoISO(60) },
     { id: "u-bambang", username: "bambang", full_name: "Bambang Sutrisno", phone: "081234567811", role: "anggota", status: "nonaktif", created_at: daysAgoISO(300) },
     { id: "u-eko", username: "eko", full_name: "Eko Wijayanto", phone: "081234567812", role: "anggota", status: "pending", created_at: daysAgoISO(2) }
   ];
@@ -37,7 +37,7 @@ function seedDemo() {
     rina: "anggota123", joko: "anggota123", fitri: "anggota123", dedi: "anggota123",
     bambang: "anggota123", eko: "anggota123"
   };
-  const active = profiles.filter(p => p.status === "aktif" && p.role === "anggota");
+  const active = profiles.filter(p => p.status === "aktif" && p.is_member);
 
   const rules = [
     { id: uid(), title: "Jam Malam & Ketertiban", category: "Ketertiban", content: "Pintu asrama dikunci pukul 22.00 WIB. Anggota yang pulang melewati jam malam wajib melapor kepada pengurus dan mencatatnya di buku tamu/piket.", sort_order: 1, created_at: daysAgoISO(200) },

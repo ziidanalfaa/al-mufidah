@@ -65,6 +65,7 @@ Deno.serve(async (req) => {
     const phone = String(body.phone ?? "").trim();
     const password = String(body.password ?? "");
     const role = String(body.role ?? "anggota");
+    const isMember = body.is_member === false ? false : true;
 
     if (!fullName) return json({ error: "Nama lengkap wajib diisi" }, 400);
     if (!/^[a-z0-9_.\-]{3,32}$/.test(username)) return json({ error: "Username tidak valid (3–32 karakter: huruf kecil, angka, titik, strip, underscore)" }, 400);
@@ -91,6 +92,7 @@ Deno.serve(async (req) => {
         phone,
         role,
         status: "aktif",
+        is_member: isMember,
       }, { onConflict: "id" })
       .select()
       .single();

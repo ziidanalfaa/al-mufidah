@@ -116,7 +116,7 @@ Unggah folder proyek ke **GitHub Pages / Netlify / Vercel statis** mana pun, ata
 **Anggota:** Beranda (tagihan belum lunas, total poin, piket saya, kehadiran), Aturan, Pelanggaran (milik sendiri), Piket, Absen, Pembayaran, Pengumuman, Ganti Kata Sandi.
 
 ### 👥 Data Anggota
-Tambah (akun langsung aktif), ubah nama/no. HP, ubah peran (khusus ketua), nonaktifkan/aktifkan, reset kata sandi, dan hapus permanen khusus akun **nonaktif**. Pendaftar mandiri muncul di bagian *Menunggu Konfirmasi* untuk disetujui/ditolak. Ada tombol 💬 untuk chat WhatsApp anggota.
+Tambah (akun langsung aktif), ubah nama/no. HP, ubah peran (khusus ketua), nonaktifkan/aktifkan, reset kata sandi, dan hapus permanen khusus akun **nonaktif**. Pendaftar mandiri muncul di bagian *Menunggu Konfirmasi* untuk disetujui/ditolak. Ada tombol 💬 untuk chat WhatsApp anggota. Status **anggota asrama** (`is_member`) terpisah dari role: Ketua/Admin yang tinggal di asrama tetap dicentang di sini sehingga ikut terdata pada tagihan, piket, absen, dan poin; hanya pengurus yang dapat mengubahnya (ditegakkan trigger database). Untuk proyek yang sudah berjalan, jalankan `supabase/migration-anggota-status.sql`.
 
 ### 📜 Aturan Asrama — admin mengelola (judul, kategori, isi, urutan), anggota membaca.
 
@@ -135,7 +135,7 @@ Anggota dapat **absen mandiri**: aplikasi menampilkan peta GPS (Leaflet/OpenStre
 
 ### 💳 Pembayaran Bulanan (tanpa payment gateway)
 - Jenis tagihan hanya **2**: **BULOG** dan **WIFI DLL**. `WIFI DLL` adalah satu total gabungan untuk WIFI, PDAM, listrik, dan operasional lain — admin memasukkannya sebagai satu tagihan per bulan, bukan tagihan terpisah-pisah (dikonfigurasi sebagai `bill_types`).
-- Admin memasukkan **total per jenis + jatuh tempo** per bulan; sistem membagi rata ke anggota aktif, **dibulatkan ke atas ke Rp500 terdekat**; selisih dicatat sebagai **saldo kas**. Satu jenis hanya sekali per bulan (`unique(bill_type_id, period)`).
+- Admin mengisi **tarif per anggota (wajib) + jatuh tempo** per bulan; tarif itu diratakan sama ke semua anggota asrama aktif dan langsung tercatat sebagai tagihan individu masing-masing. **Total dari penyedia bersifat opsional**: bila diisi, selisih `(tarif × jumlah anggota) − total provider` dicatat sebagai **saldo kas**; bila dikosongkan, total tagihan adalah tarif × jumlah anggota. Satu jenis hanya sekali per bulan (`unique(bill_type_id, period)`).
 - Admin dapat **mengubah nominal per anggota** (selisih masuk saldo kas) atau **membebaskan** anggota — total yang dibebaskan **hanya dibagi ulang bila admin memilih** tombol *Bagi Ulang* (dengan pratinjau perhitungan).
 - Status: **Belum Bayar → Menunggu Verifikasi → Lunas / Ditolak** (dengan alasan). Admin dapat **menandai lunas langsung (tunai)** dan **menghapus bukti** untuk menghemat storage.
 - Tunggalan bulan-bulan sebelumnya ditampilkan khusus (**Tunggakan**).

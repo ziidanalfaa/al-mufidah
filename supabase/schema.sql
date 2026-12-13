@@ -18,6 +18,9 @@ create table if not exists public.profiles (
   full_name  text not null,
   phone      text not null default '',
   role       text not null default 'anggota' check (role in ('ketua','admin','anggota')),
+  -- Keanggotaan asrama TERPISAH dari role: ketua/admin yang tinggal di asrama
+  -- tetap is_member=true sehingga ikut tagihan, piket, absen, dan poin.
+  is_member  boolean not null default true,
   status     text not null default 'pending' check (status in ('pending','aktif','nonaktif')),
   created_at timestamptz not null default now()
 );
@@ -234,6 +237,9 @@ begin
   end if;
   if new.status is distinct from old.status and not public.is_admin() then
     raise exception 'Hanya pengurus yang dapat mengubah status akun.';
+  end if;
+  if new.is_member is distinct from old.is_member and not public.is_admin() then
+    raise exception 'Hanya pengurus yang dapat mengubah keanggotaan asrama (is_member).';
   end if;
   if new.username is distinct from old.username and not public.is_admin() then
     raise exception 'Username tidak dapat diubah.';

@@ -23,7 +23,9 @@ Yang tersisa adalah langkah yang membutuhkan **akun Anda sendiri** (gratis):
 2. Salin seluruh isi berkas **`supabase/schema.sql`** dari folder proyek ini, tempel, klik **Run**.
    (Skema aman dijalankan ulang; membuat 12 tabel + RLS + 3 bucket privat + data awal BULOG & WIFI DLL.
    Bila muncul error seperti `column "member_id" does not exist`, berarti ada tabel lama dari percobaan
-   sebelumnya: jalankan dulu `supabase/reset.sql`, lalu ulangi Langkah 2 ini.)
+   sebelumnya: jalankan dulu `supabase/reset.sql`, lalu ulangi Langkah 2 ini.
+   Untuk proyek yang dibuat dari skema versi sebelumnya, jalankan juga berurutan:
+   `supabase/migration-pengumuman.sql` lalu `supabase/migration-anggota-status.sql`.)
 
 ## Langkah 3 — Buat akun Ketua pertama
 

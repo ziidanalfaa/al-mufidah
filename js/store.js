@@ -41,8 +41,16 @@ function profileName(id) {
   const p = profileById(id);
   return p ? p.full_name : "(tidak diketahui)";
 }
+/* Keanggotaan asrama terpisah dari role: ketua/admin yang tinggal di asrama
+   (is_member = true) tetap terdata sebagai anggota untuk tagihan, piket,
+   absen, dan poin. Kolom belum ada di DB lama -> fallback ke role anggota. */
+function isMemberProfile(p) {
+  if (!p) return false;
+  if (typeof p.is_member === "boolean") return p.is_member;
+  return p.role === "anggota";
+}
 function activeMembers() {
-  return S.data.profiles.filter(p => p.status === "aktif" && p.role === "anggota");
+  return S.data.profiles.filter(p => p.status === "aktif" && isMemberProfile(p));
 }
 function allActiveProfiles() {
   return S.data.profiles.filter(p => p.status === "aktif");
@@ -233,7 +241,7 @@ async function registerUser(payload) {
     if (!payload.password || payload.password.length < 6) throw new Error("Kata sandi minimal 6 karakter.");
     const prof = {
       id: uid(), username: username, full_name: payload.full_name,
-      phone: payload.phone || "", role: "anggota", status: "pending", created_at: nowISO()
+      phone: payload.phone || "", role: "anggota", status: "pending", is_member: true, created_at: nowISO()
     };
     S.data.profiles.unshift(prof);
     S.credentials[username] = payload.password;
@@ -293,7 +301,8 @@ async function adminCreateMember(payload) {
     if (S.data.profiles.some(p => p.username === username)) throw new Error("Username sudah dipakai.");
     const prof = {
       id: uid(), username: username, full_name: payload.full_name,
-      phone: payload.phone || "", role: payload.role || "anggota", status: "aktif", created_at: nowISO()
+      phone: payload.phone || "", role: payload.role || "anggota", status: "aktif",
+      is_member: payload.is_member !== false, created_at: nowISO()
     };
     S.data.profiles.unshift(prof);
     S.credentials[username] = payload.password;
@@ -301,7 +310,7 @@ async function adminCreateMember(payload) {
     return prof;
   }
   const { data, error } = await S.sb.functions.invoke("admin-users", {
-    body: { action: "create", full_name: payload.full_name, username: payload.username, phone: payload.phone, password: payload.password, role: payload.role || "anggota" }
+    body: { action: "create", full_name: payload.full_name, username: payload.username, phone: payload.phone, password: payload.password, role: payload.role || "anggota", is_member: payload.is_member !== false }
   });
   if (error) throw new Error("Edge Function admin-users belum dipasang / gagal: " + error.message + " (lihat README.md)");
   await loadAll();

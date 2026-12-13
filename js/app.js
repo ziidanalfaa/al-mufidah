@@ -22,7 +22,7 @@ function emptyState(icon, title, desc, actionHtml) {
 function memberOptions(selectedId, includeAllLabel) {
   let h = "";
   if (includeAllLabel) h += '<option value="">' + esc(includeAllLabel) + "</option>";
-  allActiveProfiles().forEach(p => {
+  activeMembers().forEach(p => {
     h += '<option value="' + p.id + '"' + (p.id === selectedId ? " selected" : "") + ">" +
       esc(p.full_name) + " (" + esc(p.username) + ")</option>";
   });
@@ -111,8 +111,7 @@ function waLink(phone) {
 /* ---------------- Papan peringatan: 5 poin terbanyak ---------------- */
 function top5ByPoints() {
   const pmap = pointsMap();
-  return allActiveProfiles()
-    .filter(p => p.role === "anggota")
+  return activeMembers()
     .map(p => ({ profile: p, points: pmap[p.id] || 0 }))
     .filter(x => x.points > 0)
     .sort((a, b) => b.points - a.points || a.profile.full_name.localeCompare(b.profile.full_name))
@@ -461,7 +460,7 @@ async function renderBeranda() {
     const arrears = (S.data.bill_items || []).filter(i => itemIsOverdue(i));
     const bulanIni = (S.data.violations || []).filter(v => String(v.violation_date).slice(0, 7) === thisPeriod()).length;
     h += '<div class="stat-grid">' +
-      statCard("Anggota Aktif", fmtNum(allActiveProfiles().filter(p => p.role === "anggota").length), "total penghuni", "") +
+      statCard("Anggota Aktif", fmtNum(activeMembers().length), "penghuni berstatus anggota", "") +
       statCard("Menunggu Verifikasi", fmtNum(menunggu.length), menunggu.length ? "bukti bayar perlu dicek" : "tidak ada antrean", menunggu.length ? "gold" : "") +
       statCard("Tunggakan Jatuh Tempo", fmtNum(arrears.length), arrears.length ? "tagihan lewat jatuh tempo" : "semua tepat waktu", arrears.length ? "danger" : "") +
       statCard("Saldo Kas " + BULAN[new Date().getMonth()].slice(0, 3), fmtRp(recap.saldoKas), "dari pembulatan iuran", "") +
@@ -623,7 +622,7 @@ function renderAnggota() {
         '<div class="row-sub">@' + esc(p.username) + " • " + esc(p.phone || "-") + "</div>" +
         '<div class="mt-8 flex gap-8 wrap">' + statusProfileBadge(p.status) +
           '<span class="badge ' + (p.role === "ketua" ? "b-pine" : p.role === "admin" ? "b-purple" : "b-blue") + ' no-dot">' + esc(roleLabel(p.role)) + "</span>" +
-          (p.role === "anggota" ? '<span class="badge b-gray no-dot">⚠️ ' + pts + " poin</span>" : "") +
+          (isMemberProfile(p) ? '<span class="badge b-gold no-dot">🏠 Anggota asrama</span><span class="badge b-gray no-dot">⚠️ ' + pts + " poin</span>" : '<span class="badge b-gray no-dot">Bukan anggota asrama</span>') +
         "</div></div>" +
         '<div class="flex gap-8 wrap">' +
           (p.phone ? '<a class="icon-btn-link" href="' + waLink(p.phone) + '" target="_blank" rel="noopener" title="Chat WhatsApp">💬</a>' : "") +
@@ -653,6 +652,8 @@ function openMemberForm(profile) {
       (isEdit ? "" : '<div class="field"><label>Username</label><input class="input" name="username" required value="' + esc(p.username) + '" placeholder="cth. budi" autocapitalize="none"><p class="hint">Email internal: username@asrama.local</p></div>') +
       '<div class="field"><label>No. HP / WhatsApp</label><input class="input" name="phone" inputmode="tel" value="' + esc(p.phone || "") + '" placeholder="08xxxxxxxxxx"></div>' +
       (isEdit ? "" : '<div class="field"><label>Kata Sandi Sementara</label><input class="input" type="text" name="password" required minlength="6" placeholder="Minimal 6 karakter"><p class="hint">Sampaikan kepada anggota; ia dapat menggantinya di menu Ganti Kata Sandi.</p></div>') +
+      '<label class="check-row"><input type="checkbox" name="is_member" ' + ((!isEdit || isMemberProfile(p)) ? "checked" : "") + '> Anggota asrama (ikut tagihan, piket, absen, dan poin)</label>' +
+      '<p class="hint" style="margin:-6px 0 12px">Status ini terpisah dari hak akses: Ketua/Admin yang tinggal di asrama tetap dicentang agar terdata di pembayaran dll. Kosongkan hanya untuk pengurus yang tidak tinggal di asrama.</p>' +
       (canRole
         ? '<div class="field"><label>Hak Akses</label><select class="input" name="role">' +
             '<option value="anggota"' + (p.role === "anggota" ? " selected" : "") + ">Anggota</option>" +
@@ -777,7 +778,7 @@ function renderPelanggaran() {
 
   if (tab === "peringkat" && admin) {
     const pmap = pointsMap();
-    const ranked = allActiveProfiles().filter(p => p.role === "anggota")
+    const ranked = activeMembers()
       .map(p => ({ p: p, pts: pmap[p.id] || 0 }))
       .sort((a, b) => b.pts - a.pts || a.p.full_name.localeCompare(b.p.full_name));
     const max = Math.max(1, ...ranked.map(r => r.pts));
@@ -1252,7 +1253,7 @@ document.addEventListener("submit", async (e) => {
         const idv = get("id");
         if (idv) {
           const target = profileById(idv);
-          const patch = { full_name: get("full_name"), phone: get("phone"), status: get("status") || target.status };
+          const patch = { full_name: get("full_name"), phone: get("phone"), status: get("status") || target.status, is_member: !!fd.get("is_member") };
           // Hanya ketua yang dapat mengubah peran; peran ketua tidak dapat diubah admin
           if (isKetua() && get("role") && target.role !== "ketua") patch.role = get("role");
           if (target.role === "ketua") delete patch.role;
@@ -1263,7 +1264,8 @@ document.addEventListener("submit", async (e) => {
           await adminCreateMember({
             full_name: get("full_name"), username: get("username").toLowerCase(),
             phone: get("phone"), password: String(fd.get("password") || ""),
-            role: isKetua() ? (get("role") || "anggota") : "anggota"
+            role: isKetua() ? (get("role") || "anggota") : "anggota",
+            is_member: !!fd.get("is_member")
           });
           toast("Anggota baru berhasil ditambahkan dan dapat langsung masuk.");
         }
@@ -1323,6 +1325,7 @@ document.addEventListener("submit", async (e) => {
         setBusy(btn, true);
         await createBill({
           bill_type_id: get("bill_type_id"), period: get("period"),
+          tariff_amount: parseMoney(get("tariff_amount")),
           total_amount: parseMoney(get("total_amount")), due_date: get("due_date"), notes: get("notes")
         });
         closeModal(); toast("Tagihan berhasil dibuat dan dibagi ke anggota aktif."); renderPage(); break;
