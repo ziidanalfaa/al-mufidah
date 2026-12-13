@@ -294,6 +294,21 @@ async function changeOwnPassword(oldPass, newPass) {
    Demo: langsung di localStorage.
    Supabase: memanggil Edge Function admin-users (service role),
    lihat supabase/functions/admin-users/index.ts              */
+/* Panggil Edge Function dan tampilkan alasan asli dari server bila ditolak,
+   bukan hanya pesan generik "non-2xx status code". */
+async function invokeAdminUsers(body) {
+  const { data, error } = await S.sb.functions.invoke("admin-users", { body: body });
+  if (!error) return data;
+  let detail = "";
+  try {
+    const ctx = error.context;
+    if (ctx && typeof ctx.clone === "function") {
+      const text = await ctx.clone().text();
+      try { detail = (JSON.parse(text) || {}).error || text; } catch (e) { detail = text; }
+    }
+  } catch (e) { /* abaikan, pakai pesan default */ }
+  throw new Error(detail || error.message);
+}
 async function adminCreateMember(payload) {
   // payload: full_name, username, phone, password, role
   if (S.mode === "demo") {
@@ -309,10 +324,12 @@ async function adminCreateMember(payload) {
     persistDemo();
     return prof;
   }
-  const { data, error } = await S.sb.functions.invoke("admin-users", {
-    body: { action: "create", full_name: payload.full_name, username: payload.username, phone: payload.phone, password: payload.password, role: payload.role || "anggota", is_member: payload.is_member !== false }
-  });
-  if (error) throw new Error("Edge Function admin-users belum dipasang / gagal: " + error.message + " (lihat README.md)");
+  let data;
+  try {
+    data = await invokeAdminUsers({ action: "create", full_name: payload.full_name, username: payload.username, phone: payload.phone, password: payload.password, role: payload.role || "anggota", is_member: payload.is_member !== false });
+  } catch (e) {
+    throw new Error("Gagal menambah anggota: " + e.message);
+  }
   await loadAll();
   return data;
 }
@@ -323,10 +340,11 @@ async function adminResetPassword(profileId, newPassword) {
     persistDemo();
     return;
   }
-  const { error } = await S.sb.functions.invoke("admin-users", {
-    body: { action: "resetPassword", userId: profileId, password: newPassword }
-  });
-  if (error) throw new Error("Gagal mereset kata sandi: " + error.message);
+  try {
+    await invokeAdminUsers({ action: "resetPassword", userId: profileId, password: newPassword });
+  } catch (e) {
+    throw new Error("Gagal mereset kata sandi: " + e.message);
+  }
 }
 async function adminDeleteAuthUser(profileId) {
   if (S.mode === "demo") {
@@ -336,10 +354,11 @@ async function adminDeleteAuthUser(profileId) {
     persistDemo();
     return;
   }
-  const { error } = await S.sb.functions.invoke("admin-users", {
-    body: { action: "deleteUser", userId: profileId }
-  });
-  if (error) throw new Error("Gagal menghapus akun: " + error.message);
+  try {
+    await invokeAdminUsers({ action: "deleteUser", userId: profileId });
+  } catch (e) {
+    throw new Error("Gagal menghapus akun: " + e.message);
+  }
   await loadAll();
 }
 
