@@ -48,15 +48,36 @@ Deno.serve(async (req) => {
   // 1) Verifikasi pemanggil (harus login & berhak).
   // JWT diteruskan secara eksplisit ke getUser(token) — jangan mengandalkan
   // header global/sesi penyimpanan yang tidak ada di lingkungan Deno.
-  const callerClient = createClient(supabaseUrl, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const { data: callerData, error: callerError } = await callerClient.auth.getUser(accessToken || undefined);
-  if (callerError || !callerData.user) return json({ error: "Tidak terautentikasi" }, 401);
-
   const service = createClient(supabaseUrl, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  const callerClient = createClient(supabaseUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  let callerUser = null as null | { id: string };
+  let callerErrorMsg = "";
+  try {
+    const { data: callerData, error: callerError } = await callerClient.auth.getUser(accessToken || undefined);
+    if (callerError) callerErrorMsg = callerError.message;
+    callerUser = callerData?.user ?? null;
+  } catch (e) {
+    callerErrorMsg = e instanceof Error ? e.message : String(e);
+  }
+  if (!callerUser && accessToken) {
+    // Fallback: verifikasi JWT yang sama lewat client service-role.
+    try {
+      const { data: viaService, error: serviceError } = await service.auth.getUser(accessToken);
+      if (serviceError) callerErrorMsg = serviceError.message;
+      callerUser = viaService?.user ?? null;
+    } catch (e) {
+      callerErrorMsg = e instanceof Error ? e.message : String(e);
+    }
+  }
+  if (!callerUser) {
+    return json({ error: "Tidak terautentikasi" + (callerErrorMsg ? ": " + callerErrorMsg : "") }, 401);
+  }
+  const callerData = { user: callerUser };
 
   const { data: callerProfile, error: callerProfileError } = await service
     .from("profiles")
