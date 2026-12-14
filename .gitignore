@@ -5,3 +5,4 @@ node_modules/
 .env.local
 # Paket rilis lokal (dibuat ulang dari sumber, tidak perlu masuk repo):
 AL-MUFIDAH-release.zip
+supabase/.temp/
