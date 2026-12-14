@@ -18,6 +18,7 @@ window.S = {
   credentials: {},         // hanya demo: username -> kata sandi
   page: "beranda",
   ui: {
+    viewMode: "pengelola",
     memberQuery: "", memberFilter: "semua",
     violationTab: "catatan",
     billPeriod: thisPeriodSafe(), billDetailId: null, paymentTab: "tagihan",
@@ -35,6 +36,20 @@ const DEMO_KEY = "asramaku-demo-v1";
 
 function isSupabaseMode() { return S.mode === "supabase"; }
 function isAdminRole(u) { u = u || S.user; return u && (u.role === "admin" || u.role === "ketua"); }
+/* Mode tampilan: ketua/admin bisa berpindah antara mode Pengelola dan mode
+   Anggota (tampilan anggota biasa). Anggota biasa selalu mode anggota.
+   Ini murni mode UI — hak akses server tetap berdasarkan role asli. */
+try {
+  const vm = localStorage.getItem("almufidah-view-mode");
+  if (vm === "pengelola" || vm === "anggota") S.ui.viewMode = vm;
+} catch (e) {}
+function isAdminView() {
+  return isAdminRole() && S.ui.viewMode !== "anggota";
+}
+function setViewMode(mode) {
+  S.ui.viewMode = mode;
+  try { localStorage.setItem("almufidah-view-mode", mode); } catch (e) {}
+}
 function isKetua(u) { u = u || S.user; return u && u.role === "ketua"; }
 function profileById(id) { return S.data.profiles.find(p => p.id === id) || null; }
 function profileName(id) {

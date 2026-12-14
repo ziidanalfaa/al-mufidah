@@ -15,7 +15,7 @@ function memberSelectOptions(selectedId) {
   return h;
 }
 function renderPiket() {
-  const admin = isAdminRole();
+  const admin = isAdminView();
   const dow = todayDow();
   const mineOnly = S.ui.dutyMineOnly && !admin;
   let h = pageHead("Jadwal Piket", "Senin sampai Minggu — kebersihan tanggung jawab bersama");
@@ -123,7 +123,7 @@ function attendanceOf(activityId, memberId) {
   return (S.data.attendance || []).find(a => a.activity_id === activityId && a.member_id === memberId) || null;
 }
 function renderAbsen() {
-  const admin = isAdminRole();
+  const admin = isAdminView();
   let h = pageHead("Absen Kegiatan", admin ? "Buat kegiatan, catat kehadiran, dan lihat rekap" : "Kehadiran Anda dan absen mandiri berfoto GPS");
 
   const acts = (S.data.activities || []).slice().sort((a, b) => String(b.activity_date).localeCompare(String(a.activity_date)));
@@ -309,7 +309,7 @@ function recapCardsHtml(recap, period) {
     (recap.dibebaskan ? '<div class="alert blue mt-12"><span class="ic">💙</span><div><b>' + fmtRpSpace(recap.dibebaskan) + "</b> nominal telah dibebaskan admin atas persetujuan pengurus.</div></div>" : "");
 }
 async function renderPembayaran() {
-  const admin = isAdminRole();
+  const admin = isAdminView();
   const tab = S.ui.paymentTab;
   let h = pageHead("Pembayaran Bulanan", admin ? "Tagihan BULOG & WIFI DLL — kelola, verifikasi, dan setor" : "Rincian iuran Anda dan rekap transparan untuk seluruh anggota") +
     '<div class="seg mt-16">' +
@@ -978,7 +978,7 @@ function renderPanduan() {
   } else {
     h += '<div class="card"><div class="eyebrow">Mode Supabase</div><p class="small mt-8 muted">Data tersimpan di Supabase Anda dengan RLS. Pengaturan &amp; pemasangan awal dijelaskan di berkas <b>README.md</b> pada folder proyek.</p></div>';
   }
-  if (isAdminRole()) {
+  if (isAdminView()) {
     h += '<div class="card"><div class="eyebrow">Perawatan Penyimpanan</div>' +
       '<p class="small mt-8 muted">Foto absen GPS kedaluwarsa dapat dibersihkan sekarang. Bukti bayar dapat dihapus per item pada halaman Pembayaran setelah lunas.</p>' +
       '<button class="btn btn-ghost btn-block mt-12" data-action="att-cleanup">🧹 Bersihkan Foto Absen Kedaluwarsa</button></div>';

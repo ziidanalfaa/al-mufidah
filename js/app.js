@@ -179,7 +179,7 @@ function closeAnnouncementPopup() {
   closeModal();
 }
 function renderPengumuman() {
-  const admin = isAdminRole();
+  const admin = isAdminView();
   const all = (S.data.announcements || []).slice().sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
   const list = admin ? all : all.filter(a => a.is_active);
   let h = pageHead("Papan Pengumuman", admin ? "Kelola pengumuman yang tampil sebagai popup saat anggota masuk" : "Pengumuman resmi dari pengurus asrama");
@@ -237,7 +237,7 @@ const MEMBER_PAGES = [
   { id: "ganti-sandi", label: "Ganti Kata Sandi", icon: "🔒" }
 ];
 function allowedPages() {
-  return isAdminRole() ? ADMIN_PAGES : MEMBER_PAGES;
+  return isAdminView() ? ADMIN_PAGES : MEMBER_PAGES;
 }
 function canAccess(page) {
   if (page === "panduan" || page === "ganti-sandi") return true;
@@ -273,7 +273,14 @@ function renderApp() {
       '<span class="badge b-gold no-dot hidden-sm" style="margin-right:2px">' + esc(roleLabel(u.role)) + "</span>" +
       avatarHtml(u) +
       '<button class="btn-icon" data-action="open-menu" aria-label="Menu" style="background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.25);color:#fff">☰</button>' +
-    "</div></header>" +
+    "</div>" +
+    (isAdminRole()
+      ? '<div class="mode-switch" role="tablist" aria-label="Mode tampilan">' +
+          '<button type="button" data-action="mode-switch" data-mode="pengelola" class="' + (isAdminView() ? "active" : "") + '">🛡️ Pengelola</button>' +
+          '<button type="button" data-action="mode-switch" data-mode="anggota" class="' + (!isAdminView() ? "active" : "") + '">🙋 Anggota</button>' +
+        "</div>"
+      : "") +
+    "</header>" +
     '<nav class="desktop-nav" id="desktop-nav">' +
       pages.map(p => '<button data-action="nav" data-page="' + p.id + '">' + p.icon + " " + esc(p.label) + "</button>").join("") +
     "</nav>" +
@@ -287,7 +294,7 @@ function renderApp() {
 function renderBottomNav() {
   const nav = document.getElementById("bottom-nav");
   if (!nav || !S.user) return;
-  const admin = isAdminRole();
+  const admin = isAdminView();
   const items = admin
     ? [
         { id: "beranda", label: "Beranda", icon: "🏠" },
@@ -413,7 +420,7 @@ function openMenu() {
     '<span class="chev">›</span></button>'
   ).join("");
   const extra =
-    (isAdminRole() ? '<button data-action="nav-close" data-page="ganti-sandi"><span class="ic">🔒</span>Ganti Kata Sandi<span class="chev">›</span></button>' : "") +
+    (isAdminView() ? '<button data-action="nav-close" data-page="ganti-sandi"><span class="ic">🔒</span>Ganti Kata Sandi<span class="chev">›</span></button>' : "") +
     '<button data-action="nav-close" data-page="panduan"><span class="ic">🧭</span>Panduan &amp; Bantuan<span class="chev">›</span></button>';
   openModal(
     '<div class="flex" style="align-items:center;gap:12px;margin-bottom:6px">' + avatarHtml(u, "lg") +
@@ -454,7 +461,7 @@ async function renderBeranda() {
     "<h2>" + esc(u.full_name.split(" ")[0]) + "</h2>" +
     '<div class="date">' + esc(dayNameLong(todayISO())) + " • " + esc(fmtDate(todayISO())) + " • " + esc(roleLabel(u.role)) + "</div></div>";
 
-  if (isAdminRole()) {
+  if (isAdminView()) {
     const recap = await getRecap(thisPeriod());
     const menunggu = (S.data.bill_items || []).filter(i => i.status === "menunggu");
     const arrears = (S.data.bill_items || []).filter(i => itemIsOverdue(i));
@@ -690,7 +697,7 @@ function renderAturan() {
   if (q) list = list.filter(r => (r.title + " " + r.content + " " + (r.category || "")).toLowerCase().includes(q));
   let h = pageHead("Aturan Asrama", "Tata tertib yang wajib dipatuhi seluruh anggota") +
     '<div class="search-box mt-16"><span class="si">🔍</span><input class="input" data-search="rule" placeholder="Cari aturan…" value="' + esc(S.ui.ruleQuery) + '"></div>';
-  if (!list.length) h += emptyState("📜", q ? "Aturan tidak ditemukan" : "Belum ada aturan", isAdminRole() ? "Tambahkan aturan pertama dengan tombol + di bawah." : "Aturan akan diumumkan oleh pengurus.");
+  if (!list.length) h += emptyState("📜", q ? "Aturan tidak ditemukan" : "Belum ada aturan", isAdminView() ? "Tambahkan aturan pertama dengan tombol + di bawah." : "Aturan akan diumumkan oleh pengurus.");
   else {
     h += '<div class="card">' + list.map((r, idx) =>
       '<div class="rule-item" style="padding-top:' + (idx === 0 ? "4px" : "16px") + '">' +
@@ -698,12 +705,12 @@ function renderAturan() {
         '<div class="rule-body"><div class="flex" style="align-items:center;gap:8px;flex-wrap:wrap"><h3>' + esc(r.title) + "</h3>" +
           (r.category ? '<span class="badge b-gold no-dot">' + esc(r.category) + "</span>" : "") + "</div>" +
           "<p>" + esc(r.content) + "</p>" +
-          (isAdminRole() ? '<div class="flex gap-8 mt-8"><button class="btn btn-ghost btn-xs" data-action="rule-edit" data-id="' + r.id + '">✎ Ubah</button>' +
+          (isAdminView() ? '<div class="flex gap-8 mt-8"><button class="btn btn-ghost btn-xs" data-action="rule-edit" data-id="' + r.id + '">✎ Ubah</button>' +
             '<button class="btn btn-danger btn-xs" data-action="rule-delete" data-id="' + r.id + '">Hapus</button></div>' : "") +
         "</div></div>"
     ).join("") + "</div>";
   }
-  if (isAdminRole()) h += '<button class="fab" data-action="rule-add" aria-label="Tambah aturan">＋</button>';
+  if (isAdminView()) h += '<button class="fab" data-action="rule-add" aria-label="Tambah aturan">＋</button>';
   return h;
 }
 function openRuleForm(rule) {
@@ -723,7 +730,7 @@ function openRuleForm(rule) {
    PELANGGARAN
    ============================================================ */
 function renderPelanggaran() {
-  const admin = isAdminRole();
+  const admin = isAdminView();
   let tab = S.ui.violationTab;
   if (!admin) tab = "catatan";
   if (tab !== "catatan" && tab !== "jenis" && tab !== "peringkat") tab = "catatan";
@@ -926,6 +933,17 @@ document.addEventListener("click", async (e) => {
           toast("Data demo telah diatur ulang.");
         });
         break;
+      case "mode-switch": {
+        const mode = el.dataset.mode === "anggota" ? "anggota" : "pengelola";
+        if (mode !== S.ui.viewMode) {
+          setViewMode(mode);
+          if (S.ui.violationTab !== "catatan" && mode === "anggota") S.ui.violationTab = "catatan";
+          S.page = "beranda";
+          renderApp();
+          window.scrollTo({ top: 0 });
+        }
+        break;
+      }
       case "open-menu": openMenu(); break;
       case "nav": navigate(el.dataset.page); break;
       case "nav-close": closeModal(); navigate(el.dataset.page); break;
@@ -1048,7 +1066,7 @@ document.addEventListener("click", async (e) => {
           await openFileViewer(att.photo_url, "attendance-photos", "Foto Absen GPS", {
             subtitle: profileName(att.member_id) + (act ? " • " + act.name : ""),
             note: att.latitude ? "Koordinat: " + Number(att.latitude).toFixed(6) + ", " + Number(att.longitude).toFixed(6) + (att.accuracy ? " (±" + att.accuracy + " m)" : "") + ". Foto terhapus otomatis setelah 7 hari; riwayat absen tetap tercatat." : "Foto terhapus otomatis setelah 7 hari; riwayat absen tetap tercatat.",
-            deleteAction: isAdminRole() ? "att-photo-delete" : null,
+            deleteAction: isAdminView() ? "att-photo-delete" : null,
             deleteData: { id: att.id },
             deleteLabel: "Hapus Foto (Hemat Penyimpanan)"
           });
@@ -1088,7 +1106,7 @@ document.addEventListener("click", async (e) => {
           const b = billById(item.bill_id);
           await openFileViewer(item.proof_url, "payment-proofs", "Bukti Pembayaran", {
             subtitle: profileName(item.member_id) + " • " + billTypeName(b ? b.bill_type_id : "") + " " + (b ? periodLabel(b.period) : "") + " • " + fmtRpSpace(item.amount),
-            deleteAction: isAdminRole() ? "bill-proof-delete" : null,
+            deleteAction: isAdminView() ? "bill-proof-delete" : null,
             deleteData: { id: item.id },
             deleteLabel: "Hapus Bukti (Hemat Penyimpanan)"
           });
