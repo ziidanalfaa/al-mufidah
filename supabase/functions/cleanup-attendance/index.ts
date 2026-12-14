@@ -12,6 +12,19 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
 function keyFromJsonEnv(name: string): string {
   try {
     const raw = Deno.env.get(name) ?? "";
@@ -24,6 +37,9 @@ function keyFromJsonEnv(name: string): string {
 }
 
 async function handleRequest(req: Request): Promise<Response> {
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method tidak diizinkan" }, 405);
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const secret = Deno.env.get("CRON_SECRET") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
