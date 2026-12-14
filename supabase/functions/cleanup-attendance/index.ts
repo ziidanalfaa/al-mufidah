@@ -12,26 +12,66 @@
 // ============================================================================
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+function keyFromJsonEnv(name: string): string {
+  try {
+    const raw = Deno.env.get(name) ?? "";
+    if (!raw) return "";
+    const parsed = JSON.parse(raw);
+    return String(parsed.default ?? Object.values(parsed)[0] ?? "");
+  } catch {
+    return "";
+  }
+}
+
 Deno.serve(async (req) => {
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const secret = Deno.env.get("CRON_SECRET") ?? "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+    Deno.env.get("SUPABASE_SECRET_KEY") ?? keyFromJsonEnv("SUPABASE_SECRET_KEYS");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? keyFromJsonEnv("SUPABASE_PUBLISHABLE_KEYS");
   const headerSecret = req.headers.get("x-cron-secret") ?? "";
   const authHeader = req.headers.get("Authorization") ?? "";
 
-  const authorized = (secret && headerSecret === secret) ||
-    (serviceKey && authHeader === `Bearer ${serviceKey}`);
+  const supabase = createClient(
+    supabaseUrl,
+    serviceKey,
+    { auth: { autoRefreshToken: false, persistSession: false } },
+  );
+
+  // Terotorisasi bila: (a) cron dengan CRON_SECRET, (b) service role key,
+  // atau (c) pengguna yang sedang login sebagai ketua/admin dari aplikasi
+  // (tombol "Bersihkan Sekarang").
+  let authorized = Boolean(secret && headerSecret === secret) ||
+    Boolean(serviceKey && authHeader === `Bearer ${serviceKey}`);
+  if (!authorized) {
+    try {
+      const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+      if (token && anonKey) {
+        const anon = createClient(supabaseUrl, anonKey, {
+          auth: { autoRefreshToken: false, persistSession: false },
+        });
+        const { data: userData } = await anon.auth.getUser(token);
+        if (userData?.user) {
+          const { data: prof } = await supabase
+            .from("profiles")
+            .select("role, status")
+            .eq("id", userData.user.id)
+            .maybeSingle();
+          if (prof && prof.status === "aktif" && (prof.role === "admin" || prof.role === "ketua")) {
+            authorized = true;
+          }
+        }
+      }
+    } catch {
+      authorized = false;
+    }
+  }
   if (!authorized) {
     return new Response(JSON.stringify({ error: "Tidak terotorisasi" }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
     });
   }
-
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    serviceKey,
-    { auth: { autoRefreshToken: false, persistSession: false } },
-  );
 
   const nowIso = new Date().toISOString();
   const { data: rows, error } = await supabase

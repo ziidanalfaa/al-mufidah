@@ -164,7 +164,18 @@ async function cleanupExpiredAttendancePhotosServer() {
     await loadAll();
     toast("Pembersihan foto kedaluwarsa selesai.");
   } catch (e) {
-    toast("Edge Function cleanup-attendance belum dipasang. Lihat README.md. " + (e.message || ""), true);
+    let detail = e.message || "";
+    try {
+      const ctx = e.context;
+      if (ctx && typeof ctx.clone === "function") {
+        const text = await ctx.clone().text();
+        try { detail = (JSON.parse(text) || {}).error || detail; } catch (err) { /* pakai pesan default */ }
+      }
+    } catch (err) { /* abaikan */ }
+    const isNotDeployed = /Failed to send a request/i.test(detail);
+    toast(isNotDeployed
+      ? "Edge Function cleanup-attendance belum ter-deploy. Buat fungsi bernama cleanup-attendance di dashboard Supabase lalu Deploy. Detail: " + detail
+      : "Gagal membersihkan foto kedaluwarsa: " + detail, true);
   }
 }
 
