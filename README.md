@@ -35,7 +35,7 @@ Tanpa Supabase pun aplikasi langsung bisa dicoba:
 ### 1) Buat proyek & jalankan skema
 1. Buat proyek baru di [supabase.com](https://supabase.com).
 2. Buka **SQL Editor**, tempelkan seluruh isi [`supabase/schema.sql`](supabase/schema.sql), lalu **Run**.
-   Skema membuat 12 tabel (`profiles`, `rules`, `violation_types`, `violations`, `duties`, `activities`, `attendance`, `bill_types`, `bills`, `bill_items`, `provider_payments`, `announcements`), RLS, trigger penjaga, RPC rekap, dan 3 bucket storage privat (`payment-proofs`, `attendance-photos`, `provider-receipts`), plus data awal jenis tagihan (hanya 2: BULOG dan WIFI DLL) dan jenis pelanggaran. Untuk proyek yang sudah terpasang skema sebelumnya, jalankan `supabase/migration-pengumuman.sql` untuk menambahkan tabel pengumuman.
+   Skema membuat 13 tabel (`profiles`, `rules`, `violation_types`, `violations`, `duties`, `activities`, `attendance`, `bill_types`, `bills`, `bill_items`, `provider_payments`, `announcements`, `qris_settings`), RLS, trigger penjaga, RPC rekap, dan 4 bucket storage privat (`payment-proofs`, `attendance-photos`, `provider-receipts`, `qris-images`), plus data awal jenis tagihan (hanya 2: BULOG dan WIFI DLL) dan jenis pelanggaran. Untuk proyek yang sudah terpasang skema sebelumnya, jalankan `supabase/migration-pengumuman.sql`, `supabase/migration-anggota-status.sql`, dan `supabase/migration-qris.sql` sesuai urutan fitur yang belum ada.
 
 ### 2) Buat Ketua Asrama pertama (hanya sekali)
 1. **Authentication → Users → Add user**: isi email `ketua@asrama.local`, kata sandi pilihan Anda, centang *Auto Confirm User*.
@@ -135,6 +135,7 @@ Anggota dapat **absen mandiri**: aplikasi menampilkan peta GPS (Leaflet/OpenStre
 
 ### 💳 Pembayaran Bulanan (tanpa payment gateway)
 - Jenis tagihan hanya **2**: **BULOG** dan **WIFI DLL**. `WIFI DLL` adalah satu total gabungan untuk WIFI, PDAM, listrik, dan operasional lain — admin memasukkannya sebagai satu tagihan per bulan, bukan tagihan terpisah-pisah (dikonfigurasi sebagai `bill_types`).
+- **QRIS statis per jenis**: pengurus mengunggah satu gambar QRIS merchant untuk BULOG dan satu untuk WIFI DLL (halaman Pembayaran → kartu QRIS Asrama). Anggota menekan **Bayar pakai QRIS** pada tagihannya, melihat/memindai QR sesuai jenisnya, atau **mengunduhnya sebagai PNG** berisi nominal tagihan — lalu tetap mengunggah bukti untuk diverifikasi admin (tidak ada payment gateway).
 - Admin mengisi **tarif per anggota (wajib) + jatuh tempo** per bulan; tarif itu diratakan sama ke semua anggota asrama aktif dan langsung tercatat sebagai tagihan individu masing-masing. **Total dari penyedia bersifat opsional**: bila diisi, selisih `(tarif × jumlah anggota) − total provider` dicatat sebagai **saldo kas**; bila dikosongkan, total tagihan adalah tarif × jumlah anggota. Satu jenis hanya sekali per bulan (`unique(bill_type_id, period)`).
 - Admin dapat **mengubah nominal per anggota** (selisih masuk saldo kas) atau **membebaskan** anggota — total yang dibebaskan **hanya dibagi ulang bila admin memilih** tombol *Bagi Ulang* (dengan pratinjau perhitungan).
 - Status: **Belum Bayar → Menunggu Verifikasi → Lunas / Ditolak** (dengan alasan). Admin dapat **menandai lunas langsung (tunai)** dan **menghapus bukti** untuk menghemat storage.

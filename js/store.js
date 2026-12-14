@@ -13,7 +13,7 @@ window.S = {
   user: null,              // profil login (baris profiles)
   data: {
     profiles: [], rules: [], violation_types: [], violations: [], duties: [],
-    activities: [], attendance: [], bill_types: [], bills: [], bill_items: [], provider_payments: [], announcements: []
+    activities: [], attendance: [], bill_types: [], bills: [], bill_items: [], provider_payments: [], announcements: [], qris_settings: []
   },
   credentials: {},         // hanya demo: username -> kata sandi
   page: "beranda",
@@ -31,7 +31,7 @@ function thisPeriodSafe() {
   const d = new Date();
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 }
-const TABLES = ["profiles", "rules", "violation_types", "violations", "duties", "activities", "attendance", "bill_types", "bills", "bill_items", "provider_payments", "announcements"];
+const TABLES = ["profiles", "rules", "violation_types", "violations", "duties", "activities", "attendance", "bill_types", "bills", "bill_items", "provider_payments", "announcements", "qris_settings"];
 const DEMO_KEY = "asramaku-demo-v1";
 
 function isSupabaseMode() { return S.mode === "supabase"; }
@@ -392,6 +392,14 @@ async function uploadProviderReceipt(file) {
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
   const path = S.user.id + "/receipt-" + Date.now() + "." + ext;
   const { error } = await S.sb.storage.from("provider-receipts").upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw new Error(error.message);
+  return path;
+}
+async function uploadQrisImage(file, billTypeId) {
+  if (S.mode === "demo") return fileToDataURL(file);
+  const ext = (file.name.split(".").pop() || "png").toLowerCase();
+  const path = S.user.id + "/qris-" + billTypeId + "-" + Date.now() + "." + ext;
+  const { error } = await S.sb.storage.from("qris-images").upload(path, file, { contentType: file.type, upsert: false });
   if (error) throw new Error(error.message);
   return path;
 }

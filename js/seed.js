@@ -144,8 +144,10 @@ function seedDemo() {
     }
   ];
 
+  const qris_settings = [];
+
   return {
     profiles, credentials, rules, violation_types, violations, duties,
-    activities, attendance, bill_types, bills, bill_items, provider_payments, announcements
+    activities, attendance, bill_types, bills, bill_items, provider_payments, announcements, qris_settings
   };
 }

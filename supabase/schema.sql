@@ -168,6 +168,20 @@ create table if not exists public.announcements (
   updated_at timestamptz not null default now()
 );
 
+-- QRIS statis per jenis tagihan (satu baris per jenis: BULOG / WIFI DLL).
+-- Gambar QR disimpan di bucket privat qris-images; anggota yang login dapat
+-- melihat/mengunduhnya untuk membayar, pengurus yang mengelolanya.
+create table if not exists public.qris_settings (
+  id            uuid primary key default gen_random_uuid(),
+  bill_type_id  uuid not null unique references public.bill_types (id) on delete cascade,
+  merchant_name text not null default '',
+  image_path    text not null,
+  image_name    text not null default '',
+  created_by    uuid references public.profiles (id) on delete set null,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+
 create index if not exists idx_violations_member   on public.violations (member_id);
 create index if not exists idx_duties_day          on public.duties (day_of_week);
 create index if not exists idx_attendance_activity on public.attendance (activity_id);
@@ -306,6 +320,7 @@ alter table public.bills            enable row level security;
 alter table public.bill_items       enable row level security;
 alter table public.provider_payments enable row level security;
 alter table public.announcements    enable row level security;
+alter table public.qris_settings    enable row level security;
 
 -- Izin akses tabel untuk role authenticated (RLS di bawah yang membatasi barisnya).
 -- Tanpa GRANT ini PostgREST menolak dengan "permission denied for table ...".
@@ -421,6 +436,13 @@ drop policy if exists announcements_write on public.announcements;
 create policy announcements_write on public.announcements for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
+-- qris_settings: pengaturan QRIS terbaca semua pengguna login, dikelola pengurus.
+drop policy if exists qris_select on public.qris_settings;
+create policy qris_select on public.qris_settings for select to authenticated using (true);
+drop policy if exists qris_write on public.qris_settings;
+create policy qris_write on public.qris_settings for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
 -- ============================================================================
 -- 4. RPC REKAP TRANSPARAN (agregat saja, tanpa data per orang)
 -- ============================================================================
@@ -460,7 +482,8 @@ grant execute on function public.monthly_recap(text) to authenticated;
 insert into storage.buckets (id, name, public) values
   ('payment-proofs',    'payment-proofs',    false),
   ('attendance-photos', 'attendance-photos', false),
-  ('provider-receipts', 'provider-receipts', false)
+  ('provider-receipts', 'provider-receipts', false),
+  ('qris-images',       'qris-images',       false)
 on conflict (id) do update set public = false;
 
 drop policy if exists pp_select on storage.objects;
@@ -512,6 +535,22 @@ create policy pr_update on storage.objects for update to authenticated
 drop policy if exists pr_delete on storage.objects;
 create policy pr_delete on storage.objects for delete to authenticated
   using (bucket_id = 'provider-receipts' and public.is_admin());
+
+-- qris-images: semua pengguna yang login boleh melihat/mengunduh QRIS;
+-- hanya pengurus yang boleh mengunggah/mengganti/menghapus.
+drop policy if exists qr_select on storage.objects;
+create policy qr_select on storage.objects for select to authenticated
+  using (bucket_id = 'qris-images');
+drop policy if exists qr_insert on storage.objects;
+create policy qr_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'qris-images' and public.is_admin());
+drop policy if exists qr_update on storage.objects;
+create policy qr_update on storage.objects for update to authenticated
+  using (bucket_id = 'qris-images' and public.is_admin())
+  with check (bucket_id = 'qris-images' and public.is_admin());
+drop policy if exists qr_delete on storage.objects;
+create policy qr_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'qris-images' and public.is_admin());
 
 -- ============================================================================
 -- 6. DATA AWAL — jenis tagihan HANYA 2: BULOG dan WIFI DLL.

@@ -1100,6 +1100,33 @@ document.addEventListener("click", async (e) => {
         if (item) openPayForm(item);
         break;
       }
+      /* QRIS */
+      case "qris-manage": openQrisForm(el.dataset.type); break;
+      case "qris-view-setting": {
+        const s = qrisSettingFor(el.dataset.type);
+        if (s) await openFileViewer(s.image_path, "qris-images", "QRIS " + billTypeName(el.dataset.type), { subtitle: s.merchant_name || "Merchant QRIS" });
+        break;
+      }
+      case "qris-delete-setting": {
+        const s = qrisSettingFor(el.dataset.type);
+        if (!s) break;
+        confirmAction("Hapus QRIS " + billTypeName(el.dataset.type) + "?", "Gambar QRIS jenis ini akan dihapus. Anggota sementara tidak bisa membayar jenis ini lewat QRIS sampai pengurus mengunggah yang baru.", "Ya, Hapus QRIS", async () => {
+          await deleteStoredFile(s.image_path, "qris-images");
+          await dbDelete("qris_settings", s.id);
+          toast("QRIS dihapus."); renderPage();
+        });
+        break;
+      }
+      case "qris-pay": {
+        const item = (S.data.bill_items || []).find(x => x.id === id);
+        if (item) await openQrisPayModal(item);
+        break;
+      }
+      case "qris-download": {
+        const item = (S.data.bill_items || []).find(x => x.id === id);
+        if (item) { setBusy(el, true); try { await downloadQrisPoster(item); } finally { setBusy(el, false); } }
+        break;
+      }
       case "bill-proof-view": {
         const item = (S.data.bill_items || []).find(x => x.id === id);
         if (item && item.proof_url) {
@@ -1412,6 +1439,30 @@ document.addEventListener("submit", async (e) => {
         }
         closeModal(); toast("Pengumuman disimpan dan akan tampil sebagai popup saat masuk."); renderPage(); break;
       }
+      case "qris-save": {
+        setBusy(btn, true);
+        const typeId = get("bill_type_id");
+        const fileInput = form.querySelector('input[name="qris_image"]');
+        const file = fileInput && fileInput.files[0];
+        const verr = validatePhotoFile(file);
+        if (verr) throw new Error(verr);
+        const ref = await uploadQrisImage(file, typeId);
+        const existing = qrisSettingFor(typeId);
+        if (existing) {
+          if (existing.image_path && existing.image_path !== ref) await deleteStoredFile(existing.image_path, "qris-images");
+          await dbUpdate("qris_settings", existing.id, {
+            merchant_name: get("merchant_name"), image_path: ref, image_name: file.name, updated_at: nowISO()
+          });
+        } else {
+          const ts = nowISO();
+          await dbInsert("qris_settings", {
+            bill_type_id: typeId, merchant_name: get("merchant_name"),
+            image_path: ref, image_name: file.name,
+            created_by: S.user.id, created_at: ts, updated_at: ts
+          });
+        }
+        closeModal(); toast("QRIS " + billTypeName(typeId) + " disimpan. Anggota kini bisa mengunduhnya untuk membayar."); renderPage(); break;
+      }
       default:
         if (window.handlePage2Form) await window.handlePage2Form(name, form, fd);
     }
@@ -1445,6 +1496,14 @@ document.addEventListener("change", (e) => {
         const err = validatePaymentFile(f);
         if (err) { toast(err, true); el.value = ""; if (label) label.textContent = "Ketuk untuk memilih berkas"; return; }
         if (label) label.textContent = "📄 " + f.name + " (" + Math.round(f.size / 1024) + " KB)";
+      }
+    } else if (act === "qris-file") {
+      const f = el.files && el.files[0];
+      const label = document.getElementById("qris-file-name");
+      if (f) {
+        const err = validatePhotoFile(f);
+        if (err) { toast(err, true); el.value = ""; return; }
+        if (label) label.textContent = "📱 " + f.name + " (" + Math.round(f.size / 1024) + " KB)";
       }
     } else if (act === "provider-file") {
       const f = el.files && el.files[0];

@@ -334,6 +334,7 @@ function renderAdminTagihan() {
     '<button class="btn btn-ghost btn-sm" data-action="export-png">⬇️ Ekspor PNG</button></div>' +
     '<p class="hint mt-8">Satu jenis tagihan hanya boleh dibuat <b>sekali per bulan</b>. Tarif yang Anda isi diratakan sama ke semua anggota asrama aktif dan langsung tercatat sebagai tagihan individu masing-masing; total dari penyedia boleh dikosongkan.</p></div>';
   h += '<div class="mt-12">' + recapCardsHtml(recap, period) + "</div>";
+  h += renderQrisAdminCards();
 
   if (menunggu.length) {
     h += '<div class="section-head"><div><h2>Menunggu Verifikasi ⏳</h2><div class="sub">' + menunggu.length + " bukti perlu diperiksa</div></div></div>" +
@@ -484,7 +485,8 @@ function renderMemberTagihan() {
       (i.status === "ditolak" && i.rejection_reason ? '<div class="alert red mt-8"><span class="ic">⛔</span><div class="small"><b>Bukti ditolak:</b> ' + esc(i.rejection_reason) + "<br>Silakan bayar ulang dan unggah bukti baru.</div></div>" : "") +
       (i.status === "bebas" ? '<div class="alert blue mt-8"><span class="ic">💙</span><div class="small">Tagihan ini <b>dibebaskan</b> oleh pengurus (mis. sedang tidak tinggal di asrama). Tidak perlu membayar.</div></div>' : "") +
       (i.proof_url ? '<div class="flex gap-8 wrap mt-8"><button class="btn btn-soft btn-xs" data-action="bill-proof-view" data-id="' + i.id + '">🖼️ ' + esc(i.proof_name || "Bukti Saya") + "</button></div>" : "") +
-      (canPay ? '<button class="btn btn-gold btn-block mt-12" data-action="bill-pay-open" data-id="' + i.id + '">⬆️ Unggah Bukti Transfer</button>' : "") +
+      (canPay ? '<button class="btn btn-gold btn-block mt-12" data-action="bill-pay-open" data-id="' + i.id + '">⬆️ Unggah Bukti Transfer</button>' +
+        '<button class="btn btn-ghost btn-block mt-8" data-action="qris-pay" data-id="' + i.id + '">📱 Bayar pakai QRIS</button>' : "") +
       (i.status === "menunggu" ? '<div class="alert amber mt-8"><span class="ic">⏳</span><div class="small">Bukti Anda sedang menunggu verifikasi admin.</div></div>' : "") +
       "</div>";
   }).join("");
@@ -578,6 +580,148 @@ function updateBillCreatePreview() {
     box.innerHTML = '<span class="ic">🧮</span><div class="small">Setiap anggota membayar <b>' + fmtRpSpace(tariff) + "</b> untuk jenis ini (" + n + " anggota)." +
       " Total provider tidak diisi → total tagihan dicatat <b>" + fmtRpSpace(collected) + "</b> (tarif × anggota), selisih kas <b>Rp0</b>.</div>";
   }
+}
+/* ---------- QRIS statis per jenis (BULOG & WIFI DLL) ---------- */
+function qrisSettingFor(billTypeId) {
+  return (S.data.qris_settings || []).find(q => q.bill_type_id === billTypeId) || null;
+}
+function renderQrisAdminCards() {
+  const types = (S.data.bill_types || []).filter(t => t.is_active !== false);
+  let h = '<div class="section-head"><div><h2>QRIS Asrama 📱</h2><div class="sub">Satu QRIS untuk tiap jenis tagihan — anggota mengunduh dan memindainya untuk membayar</div></div></div>';
+  h += '<div class="stat-grid" style="margin-top:0">' + types.map(t => {
+    const s = qrisSettingFor(t.id);
+    const isBulog = t.name === "BULOG";
+    return '<div class="card" style="margin-top:0"><div class="flex" style="gap:10px;align-items:flex-start">' +
+      '<div class="icon-tile ' + (isBulog ? "gold" : "") + '">' + (isBulog ? "🌾" : "📶") + "</div>" +
+      '<div class="flex-1" style="min-width:0"><div style="font-weight:800;font-size:15.5px">QRIS ' + esc(t.name) + "</div>" +
+      '<div class="small muted">' + (s ? esc(s.merchant_name || "Merchant QRIS") + " • terpasang" : "Belum diatur pengurus") + "</div></div>" +
+      (s ? '<span class="badge b-green">Aktif</span>' : '<span class="badge b-amber">Kosong</span>') +
+      "</div>" +
+      '<div class="flex gap-8 wrap mt-12">' +
+        '<button class="btn btn-primary btn-sm flex-1" data-action="qris-manage" data-type="' + t.id + '">' + (s ? "Ganti QR" : "Unggah QR") + "</button>" +
+        (s ? '<button class="btn btn-ghost btn-sm" data-action="qris-view-setting" data-type="' + t.id + '">Lihat</button>' +
+             '<button class="btn btn-danger btn-sm" data-action="qris-delete-setting" data-type="' + t.id + '">Hapus</button>' : "") +
+      "</div></div>";
+  }).join("") + "</div>";
+  return h;
+}
+function openQrisForm(billTypeId) {
+  const t = billTypeById(billTypeId);
+  const existing = qrisSettingFor(billTypeId);
+  openModal(
+    sheetHead("QRIS " + (t ? t.name : ""), "Unggah gambar QRIS merchant asrama untuk jenis tagihan ini") +
+    '<form data-form="qris-save"><input type="hidden" name="bill_type_id" value="' + billTypeId + '">' +
+      '<div class="field"><label>Nama Merchant (tampil ke anggota)</label><input class="input" name="merchant_name" value="' + esc(existing ? (existing.merchant_name || "") : "") + '" placeholder="cth. AL-MUFIDAH BULOG"></div>' +
+      '<div class="field"><label>Gambar QRIS (JPG/PNG)</label>' +
+        '<label class="file-drop"><span class="ic">📱</span><span id="qris-file-name">' + (existing ? "Ketuk untuk mengganti gambar" : "Ketuk untuk memilih gambar QRIS") + '</span>' +
+        '<input type="file" name="qris_image" accept=".jpg,.jpeg,.png" class="hidden" data-change="qris-file"></label>' +
+        '<p class="hint">Gunakan QRIS merchant dari bank/e-wallet asrama. Anggota akan mengunduh dan memindai gambar ini lalu memasukkan nominal tagihannya.</p></div>' +
+      '<button class="btn btn-primary btn-block" type="submit">Simpan QRIS</button></form>'
+  );
+}
+async function openQrisPayModal(item) {
+  const b = billById(item.bill_id);
+  if (!b) return;
+  const typeName = billTypeName(b.bill_type_id);
+  const setting = qrisSettingFor(b.bill_type_id);
+  if (!setting) {
+    openModal(sheetHead("Bayar pakai QRIS — " + typeName, periodLabel(b.period)) +
+      '<div class="alert amber"><span class="ic">📱</span><div class="small">QRIS untuk jenis ini <b>belum diatur pengurus</b>. Silakan lakukan transfer manual, lalu unggah bukti transfer seperti biasa.</div></div>' +
+      '<button class="btn btn-ghost btn-block mt-12" data-action="close-modal">Tutup</button>');
+    return;
+  }
+  window.__qrisPayItemId = item.id;
+  window.__qrisPayUrl = "";
+  openModal(
+    sheetHead("Bayar pakai QRIS — " + typeName, (setting.merchant_name || "Merchant QRIS") + " • " + periodLabel(b.period) + " • Tempo " + fmtDate(b.due_date)) +
+    '<div id="qris-pay-img" class="center"><div class="spinner" style="margin:24px auto"></div><p class="small muted">Memuat QRIS…</p></div>' +
+    '<div class="kas-box mt-12" style="text-align:center"><div class="label">Nominal yang wajib dibayar</div><div class="amount">' + fmtRpSpace(item.amount) + "</div></div>" +
+    '<div class="small muted mt-12" style="line-height:1.7">1) Pindai QR dengan e-wallet/m-banking apa saja, atau unduh gambarnya lalu pindai dari galeri.<br>2) Masukkan nominal <b>persis</b> seperti di atas.<br>3) Selesaikan pembayaran.<br>4) Kembali ke tagihan ini dan tekan <b>Unggah Bukti Transfer</b>.</div>' +
+    '<button class="btn btn-gold btn-block mt-12" data-action="qris-download" data-id="' + item.id + '">⬇️ Unduh QRIS (PNG)</button>' +
+    '<button class="btn btn-primary btn-block mt-8" data-action="bill-pay-open" data-id="' + item.id + '">⬆️ Sudah Bayar? Unggah Bukti</button>' +
+    '<button class="btn btn-ghost btn-block mt-8" data-action="close-modal">Tutup</button>'
+  );
+  try {
+    const url = await getSignedUrl(setting.image_path, "qris-images");
+    window.__qrisPayUrl = url;
+    const box = document.getElementById("qris-pay-img");
+    if (box) box.innerHTML = '<div class="photo-view" style="max-width:340px;margin:0 auto"><img src="' + esc(url) + '" alt="QRIS ' + esc(typeName) + '"></div>';
+  } catch (e) {
+    const box = document.getElementById("qris-pay-img");
+    if (box) box.innerHTML = '<div class="alert red"><span class="ic">⚠️</span><div class="small">' + esc(e.message) + "</div></div>";
+  }
+}
+function loadImageCross(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (!String(src).startsWith("data:")) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+async function downloadQrisPoster(item) {
+  const b = billById(item.bill_id);
+  if (!b) return;
+  const setting = qrisSettingFor(b.bill_type_id);
+  if (!setting) { toast("QRIS jenis ini belum diatur pengurus.", true); return; }
+  const typeName = billTypeName(b.bill_type_id);
+  const url = (window.__qrisPayItemId === item.id && window.__qrisPayUrl)
+    ? window.__qrisPayUrl
+    : await getSignedUrl(setting.image_path, "qris-images");
+  const qrImg = await loadImageCross(url);
+  const W = 1080, H = 1440;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function txt(str, x, y, font, color, align) {
+    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || "left";
+    ctx.fillText(str, x, y); ctx.textAlign = "left";
+  }
+  ctx.fillStyle = "#F6F1E7"; ctx.fillRect(0, 0, W, H);
+  const hg = ctx.createLinearGradient(0, 0, W, 250);
+  hg.addColorStop(0, "#0C1F19"); hg.addColorStop(1, "#17463A");
+  ctx.fillStyle = hg; ctx.fillRect(0, 0, W, 250);
+  ctx.fillStyle = "#C6A15B"; ctx.fillRect(0, 244, W, 6);
+  txt("AL-MUFIDAH", W / 2, 108, "700 58px Fraunces, Georgia, serif", "#FFFFFF", "center");
+  txt("BAYAR TAGIHAN PAKAI QRIS — " + typeName.toUpperCase(), W / 2, 162, "800 30px 'Plus Jakarta Sans', sans-serif", "#EFE3BC", "center");
+  txt(setting.merchant_name || "Merchant QRIS Asrama", W / 2, 206, "400 26px 'Plus Jakarta Sans', sans-serif", "#B9CFC2", "center");
+  /* Kartu QR */
+  const qrSize = 700, qrX = (W - qrSize) / 2, qrY = 292;
+  rr(qrX - 28, qrY - 28, qrSize + 56, qrSize + 56, 32); ctx.fillStyle = "#FFFFFF"; ctx.fill();
+  ctx.strokeStyle = "#C6A15B"; ctx.lineWidth = 4; ctx.stroke();
+  ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+  let y = qrY + qrSize + 96;
+  txt("NOMINAL WAJIB DIBAYAR", W / 2, y, "800 24px 'Plus Jakarta Sans', sans-serif", "#6B7A72", "center");
+  txt(fmtRpSpace(item.amount), W / 2, y + 62, "800 64px 'Plus Jakarta Sans', sans-serif", "#122A23", "center");
+  y += 122;
+  txt(typeName + " " + periodLabel(b.period) + " • Jatuh tempo " + fmtDate(b.due_date), W / 2, y, "600 27px 'Plus Jakarta Sans', sans-serif", "#17463A", "center");
+  y += 52;
+  txt("Pindai dengan e-wallet / m-banking apa saja,", W / 2, y, "400 26px 'Plus Jakarta Sans', sans-serif", "#6B7A72", "center");
+  txt("masukkan nominal persis di atas, lalu unggah bukti bayar di aplikasi.", W / 2, y + 38, "400 26px 'Plus Jakarta Sans', sans-serif", "#6B7A72", "center");
+  /* Footer */
+  ctx.fillStyle = "#122A23"; ctx.fillRect(0, H - 96, W, 96);
+  ctx.fillStyle = "#C6A15B"; ctx.fillRect(0, H - 96, W, 5);
+  txt("AL-MUFIDAH — Monitoring Asrama", W / 2, H - 44, "700 26px Fraunces, Georgia, serif", "#EFE3BC", "center");
+  const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+  if (!blob) throw new Error("Gagal membuat gambar QRIS.");
+  const slug = typeName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "qris-" + slug + "-" + b.period + ".png";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1200);
+  toast("QRIS berhasil diunduh.");
+  return blob;
 }
 function openPayForm(item) {
   const b = billById(item.bill_id);
@@ -966,7 +1110,8 @@ function renderPanduan() {
     '<p class="small mt-8" style="color:#47564E;white-space:pre-line">1) Admin mengisi tarif per anggota (wajib) untuk BULOG atau WIFI DLL — hanya ada 2 jenis tagihan, satu jenis sekali per bulan. WIFI DLL adalah satu tarif gabungan untuk WIFI, PDAM, listrik, dan operasional lain. Total dari penyedia boleh dikosongkan.\n' +
     "2) Tarif itu diratakan sama ke semua anggota asrama aktif (termasuk Ketua/Admin yang berstatus anggota) dan langsung tercatat sebagai tagihan individu masing-masing. Bila total provider diisi, selisih (tarif × anggota − total provider) dicatat sebagai saldo kas.\n" +
     "3) Anggota yang dibebaskan bernominal Rp0. Sisa tagihan HANYA dibagi ulang bila admin memilih tombol “Bagi Ulang”.\n" +
-    "4) Rekap bulanan (total, terkumpul, belum bayar, disetor, saldo kas) bersifat transparan bagi semua anggota dan dapat diekspor admin sebagai poster PNG.</p></div>" +
+    "4) Rekap bulanan (total, terkumpul, belum bayar, disetor, saldo kas) bersifat transparan bagi semua anggota dan dapat diekspor admin sebagai poster PNG.\n" +
+    "5) Pembayaran bisa lewat QRIS statis per jenis (BULOG & WIFI DLL) yang diunggah pengurus: anggota mengunduh/memindai QR pada tagihannya, memasukkan nominal persis, lalu tetap mengunggah bukti transfer untuk diverifikasi.</p></div>" +
     '<div class="card"><div class="eyebrow">Kehadiran &amp; Foto GPS</div>' +
     '<p class="small mt-8" style="color:#47564E;white-space:pre-line">Anggota dapat absen mandiri pada kegiatan hari ini dengan memotret diri/aktivitas; aplikasi membakar peta GPS, koordinat, dan waktu ke foto. Foto disimpan privat dan terhapus otomatis setelah 1 minggu agar penyimpanan Supabase hemat — status Hadir/Izin/Sakit/Alpa tetap tercatat selamanya di riwayat.</p></div>' +
     '<div class="card"><div class="eyebrow">Keamanan Data</div>' +
