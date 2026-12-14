@@ -23,7 +23,7 @@ function keyFromJsonEnv(name: string): string {
   }
 }
 
-Deno.serve(async (req) => {
+async function handleRequest(req: Request): Promise<Response> {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const secret = Deno.env.get("CRON_SECRET") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
@@ -118,4 +118,16 @@ Deno.serve(async (req) => {
   return new Response(JSON.stringify({ cleaned: rows.length }), {
     headers: { "Content-Type": "application/json" },
   });
+}
+
+Deno.serve(async (req) => {
+  try {
+    const response = await handleRequest(req);
+    // Pastikan header CORS selalu ada agar browser dapat membaca pesan error asli.
+    const headers = new Headers(response.headers);
+    Object.entries(cors).forEach(([k, v]) => headers.set(k, v));
+    return new Response(response.body, { status: response.status, headers });
+  } catch (e) {
+    return json({ error: "Gagal menjalankan cleanup: " + (e instanceof Error ? e.message : String(e)) }, 500);
+  }
 });
