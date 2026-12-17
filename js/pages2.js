@@ -406,6 +406,23 @@ function renderBillDetail(billId) {
       '<p class="hint mt-8">Hanya jika Anda memilihnya: sisa target dibagi ulang (dibulatkan ke Rp500) kepada anggota yang belum lunas &amp; tidak dibebaskan. Tanpa bagi ulang, anggota lain membayar nominal semula.</p>' : "") +
     "</div>";
 
+  // Tambah manual anggota yang bergabung setelah tagihan ini dibuat (mis. anggota ke-30 di tengah bulan).
+  const existingIds = new Set(items.map(i => i.member_id));
+  const candidates = activeMembers().filter(p => !existingIds.has(p.id));
+  h += '<div class="card mt-12"><div class="eyebrow">Anggota Baru Bergabung</div>' +
+    '<h3 style="font-size:16px;margin-top:4px">Tambah Anggota ke Tagihan Ini</h3>' +
+    '<p class="hint mt-8">Pilih anggota asrama aktif yang belum ada di tagihan ' + esc(billTypeName(b.bill_type_id)) + " " + esc(periodLabel(b.period)) + '. Nominal bawaan mengikuti tarif tagihan ini dan dapat diubah, misalnya prorata bila bergabung di tengah bulan.</p>' +
+    (candidates.length
+      ? '<div class="flex gap-8 mt-12" style="align-items:flex-end;flex-wrap:wrap">' +
+          '<div class="flex-1" style="min-width:170px"><label class="tiny muted" style="font-weight:800">ANGGOTA</label>' +
+          '<select class="input" id="add-bill-member">' + candidates.map(p => '<option value="' + p.id + '">' + esc(p.full_name) + " (" + esc(p.username) + ")</option>").join("") + "</select></div>" +
+          '<div style="min-width:150px"><label class="tiny muted" style="font-weight:800">NOMINAL (RP)</label>' +
+          '<input class="input input-money" id="add-bill-amount" inputmode="numeric" value="' + moneyInputFormat(b.per_member_amount) + '"></div>' +
+          '<button class="btn btn-primary btn-sm" style="min-height:50px" data-action="bill-add-member" data-id="' + b.id + '">＋ Tambahkan</button>' +
+        "</div>"
+      : '<p class="small muted mt-12">Semua anggota asrama aktif sudah ada di tagihan ini.</p>') +
+    "</div>";
+
   h += '<div class="card mt-12">' + items.map(i => {
     const m = profileById(i.member_id);
     const canEdit = i.status !== "bebas" && i.status !== "lunas";

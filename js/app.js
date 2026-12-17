@@ -1201,6 +1201,34 @@ document.addEventListener("click", async (e) => {
         if (b && delta !== 0) await dbUpdate("bills", b.id, { rounding_surplus: (Number(b.rounding_surplus) || 0) + delta });
         toast("Nominal diubah. Selisih dicatat ke saldo kas."); renderPage(); break;
       }
+      case "bill-add-member": {
+        if (!isAdminView()) { toast("Hanya pengurus dalam mode Pengelola yang dapat menambahkan anggota ke tagihan.", true); break; }
+        const b = billById(id);
+        const sel = document.getElementById("add-bill-member");
+        const amtInput = document.getElementById("add-bill-amount");
+        if (!b || !sel || !amtInput) break;
+        const memberId = sel.value;
+        const member = profileById(memberId);
+        if (!member) { toast("Pilih anggota terlebih dahulu.", true); break; }
+        if ((S.data.bill_items || []).some(i => i.bill_id === b.id && i.member_id === memberId)) {
+          toast("Anggota tersebut sudah ada di tagihan ini.", true); break;
+        }
+        const amount = parseMoney(amtInput.value);
+        if (amount <= 0) { toast("Nominal tagihan harus lebih dari Rp0.", true); break; }
+        setBusy(el, true);
+        await dbInsert("bill_items", {
+          bill_id: b.id, member_id: memberId, amount: amount, status: "belum_bayar",
+          is_exempt: false, exempt_original_amount: 0, proof_url: null, proof_name: null,
+          rejection_reason: "", paid_at: null, verified_at: null, verified_by: null
+        });
+        await dbUpdate("bills", b.id, {
+          member_count: (Number(b.member_count) || 0) + 1,
+          rounding_surplus: (Number(b.rounding_surplus) || 0) + amount
+        });
+        toast(member.full_name + " ditambahkan ke tagihan " + billTypeName(b.bill_type_id) + " sebesar " + fmtRpSpace(amount) + ".");
+        renderPage();
+        break;
+      }
       case "bill-redistribute": await redistributeBill(id); break;
       case "bill-delete": {
         const b = billById(id);
